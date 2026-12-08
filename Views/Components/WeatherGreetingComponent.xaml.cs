@@ -14,7 +14,6 @@ using Avalonia.Threading;
 using ClassIsland.Core.Abstractions.Controls;
 using ClassIsland.Core.Attributes;
 using HolidayCountdown.Services;
-using HolidayCountdown.WeatherReminders;
 
 namespace HolidayCountdown.Views.Components;
 

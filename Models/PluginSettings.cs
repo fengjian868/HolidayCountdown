@@ -111,14 +111,6 @@ public class PluginSettings
     public bool WeatherShowIcon { get; set; } = true;
     public int WeatherGreetingRefreshMinutes { get; set; } = 10;
 
-    // 天气变化提醒（测试版）
-    public bool WeatherReminderEnabled { get; set; } = true;
-    public int WeatherReminderRefreshMinutes { get; set; } = 5;
-    public bool WeatherReminderShowImmediatelyOnChange { get; set; } = true;
-    public List<string> EnabledWeatherReminderRuleIds { get; set; } = new();
-    public int WeatherReminderRandomMinMinutes { get; set; } = 30;
-    public int WeatherReminderRandomMaxMinutes { get; set; } = 60;
-
     // 课程表联动
     public bool ClassScheduleEnabled { get; set; } = false;
     public bool ClassScheduleShowIcon { get; set; } = true;
@@ -164,13 +156,6 @@ public class PluginSettings
     public bool MinorHolidayShowIcon { get; set; } = true;
     public bool MinorHolidayShowDays { get; set; } = true;
     public List<string> MinorHolidayDisabled { get; set; } = new();
-
-    // 下课自动还原（测试版）
-    public bool ClassResetEnabled { get; set; } = false;
-    public int ClassResetTriggerDelay { get; set; } = 15;
-    public int ClassResetCountdown { get; set; } = 5;
-    public List<string> ClassResetProcessWhitelist { get; set; } = new() { "ICC-CE", "ClassIsland" };
-    public List<string> ClassResetKeywords { get; set; } = new() { "Hite", "WPS", "Seewo" };
 
     // 大考倒计时
     public int ExamType { get; set; } = 0; // 0 高考, 1 中考

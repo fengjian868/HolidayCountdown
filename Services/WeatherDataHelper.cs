@@ -4,10 +4,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 
-namespace HolidayCountdown.WeatherReminders;
+namespace HolidayCountdown.Services;
 
 /// <summary>
-/// 天气数据解析辅助类，供规则引擎和组件使用。
+/// 天气数据解析辅助类，供组件使用。
 /// </summary>
 public static class WeatherDataHelper
 {
@@ -182,11 +182,6 @@ public static class WeatherDataHelper
     /// 通过反射调用 ClassIsland IWeatherService.GetWeatherTextByCode(code)，
     /// 把小米天气代码解析为"晴/小雨"等可读文本。
     /// </summary>
-    /// <remarks>
-    /// 旧实现曾尝试直接从 CurrentWeather / ForecastHourly 上读取 WeatherText 字段，
-    /// 但这两个类根本不存在该字段——天气仅以 code 提供，文本只能由 IWeatherService 翻译。
-    /// 解析失败时返回空字符串，不抛异常，确保规则链不会因解析错误而中断。
-    /// </remarks>
     public static string GetWeatherTextByCode(string? code)
     {
         if (string.IsNullOrEmpty(code)) return "";
