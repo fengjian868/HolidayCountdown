@@ -18,7 +18,6 @@ using ClassIsland.Core.Attributes;
 using ClassIsland.Core.Abstractions.Controls;
 using HolidayCountdown.Models;
 using HolidayCountdown.Services;
-using HolidayCountdown.WeatherReminders;
 
 namespace HolidayCountdown.Views.SettingsPages;
 
@@ -95,8 +94,6 @@ public class UnifiedSettingsPage : SettingsPageBase
         if (expEnabled)
         {
             tabList.Add(("\uE7A9", "课表", BuildClassSchedulePanel));
-            tabList.Add(("\uE74E", "下课还原", BuildClassResetPanel));
-            // 天气提醒已融合进「天气」Tab，不再单独显示
             // 大考/时钟 已移至对应组件的组件设置入口
         }
 
@@ -1351,197 +1348,7 @@ public class UnifiedSettingsPage : SettingsPageBase
         s.Children.Add(Expander("温度提醒", "自定义各温度区间的穿衣提醒文案", BuildTempPanel()));
         s.Children.Add(Expander("天气关键词", "根据天气关键词匹配显示文案", BuildWeatherGreetingPanel()));
 
-        // 天气提醒设置融合至此
-        s.Children.Add(Expander("天气变化提醒[测试版]", "天气变化提醒设置", BuildWeatherReminderPanel()));
-
         s.Children.Add(Info("天气数据来自ClassIsland内置天气服务，每分钟自动刷新一次。"));
-        return s;
-    }
-
-    Control BuildWeatherReminderPanel()
-    {
-        var s = new StackPanel { Spacing = 0 };
-
-        var basicPanel = new StackPanel { Spacing = 0 };
-        basicPanel.Children.Add(SettingItem("启用天气变化提醒", "关闭后组件不显示任何内容",
-            Toggle(_svc.Settings.WeatherReminderEnabled, v => { _svc.Settings.WeatherReminderEnabled = v; AutoSave(); })));
-        basicPanel.Children.Add(Separator());
-
-        // 刷新间隔：Slider 横条拖动 1-10 分钟
-        var refreshSlider = new Slider
-        {
-            Minimum = 1,
-            Maximum = 10,
-            Value = Math.Max(1, Math.Min(10, _svc.Settings.WeatherReminderRefreshMinutes)),
-            Width = 180,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            TickFrequency = 1,
-            IsSnapToTickEnabled = true
-        };
-        var refreshValueText = new TextBlock
-        {
-            Text = $"{_svc.Settings.WeatherReminderRefreshMinutes}分钟",
-            VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 12,
-            Margin = new Thickness(8, 0, 0, 0),
-            Width = 50,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        BindThemeForeground(refreshValueText);
-        var refreshPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 4,
-            Children = { refreshSlider, refreshValueText }
-        };
-        refreshSlider.ValueChanged += (a, b) =>
-        {
-            var val = (int)Math.Round(refreshSlider.Value);
-            _svc.Settings.WeatherReminderRefreshMinutes = val;
-            refreshValueText.Text = $"{val}分钟";
-            AutoSave();
-        };
-
-        basicPanel.Children.Add(SettingItem("刷新间隔", "拖动设置多久评估一次天气变化（1-10分钟）", refreshPanel));
-        basicPanel.Children.Add(Separator());
-
-        // 随机刷新区间输入框（默认30-60分钟）
-        var randomMinBox = new TextBox
-        {
-            Text = _svc.Settings.WeatherReminderRandomMinMinutes.ToString(),
-            Width = 60,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        var randomMaxBox = new TextBox
-        {
-            Text = _svc.Settings.WeatherReminderRandomMaxMinutes.ToString(),
-            Width = 60,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        var dashBlock = new TextBlock { Text = "-", VerticalAlignment = VerticalAlignment.Center, FontSize = 14 };
-        BindThemeForeground(dashBlock);
-        var minBlock = new TextBlock { Text = "分钟", VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Opacity = 0.7 };
-        BindThemeForeground(minBlock);
-        var maxBlock = new TextBlock { Text = "分钟", VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Opacity = 0.7 };
-        BindThemeForeground(maxBlock);
-        var randomPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 4,
-            Children = { randomMinBox, minBlock, dashBlock, randomMaxBox, maxBlock }
-        };
-        randomMinBox.LostFocus += (a, b) =>
-        {
-            if (int.TryParse(randomMinBox.Text, out var v) && v >= 1)
-                _svc.Settings.WeatherReminderRandomMinMinutes = v;
-            else
-                randomMinBox.Text = _svc.Settings.WeatherReminderRandomMinMinutes.ToString();
-            AutoSave();
-        };
-        randomMaxBox.LostFocus += (a, b) =>
-        {
-            if (int.TryParse(randomMaxBox.Text, out var v) && v >= 1)
-                _svc.Settings.WeatherReminderRandomMaxMinutes = v;
-            else
-                randomMaxBox.Text = _svc.Settings.WeatherReminderRandomMaxMinutes.ToString();
-            AutoSave();
-        };
-
-        basicPanel.Children.Add(SettingItem("随机刷新区间", "在此区间内随机选择时间刷新一条变化提醒", randomPanel));
-        basicPanel.Children.Add(Separator());
-        basicPanel.Children.Add(SettingItem("变化时立即刷新", "检测到天气变化时立即更新显示",
-            Toggle(_svc.Settings.WeatherReminderShowImmediatelyOnChange, v => { _svc.Settings.WeatherReminderShowImmediatelyOnChange = v; AutoSave(); })));
-        s.Children.Add(Expander("基础设置", "天气变化提醒刷新策略", basicPanel));
-
-        // 提醒规则：三列布局 + 分割线
-        var rulePanel = new StackPanel { Spacing = 0 };
-        var evaluator = new WeatherReminderEvaluator(_svc);
-        var allRules = evaluator.GetAllRules();
-        var enabledIds = _svc.Settings.EnabledWeatherReminderRuleIds;
-
-        // 将规则分为三组，每组放在一列
-        var totalRules = allRules.Count;
-        var colSize = (int)Math.Ceiling(totalRules / 3.0);
-
-        var columnsWrap = new WrapPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(8, 4, 8, 4)
-        };
-
-        for (int col = 0; col < 3; col++)
-        {
-            var colPanel = new StackPanel
-            {
-                Width = 220,
-                Spacing = 2,
-                Margin = new Thickness(col > 0 ? 12 : 0, 0, 0, 0)
-            };
-
-            // 在第二列和第三列前加分割线
-            if (col > 0)
-            {
-                var vLine = new Border
-                {
-                    Width = 1,
-                    Background = new SolidColorBrush(Color.Parse("#30FFFFFF")),
-                    Margin = new Thickness(-6, 0, 0, 0),
-                    Height = colSize * 36
-                };
-            }
-
-            for (int i = col * colSize; i < Math.Min((col + 1) * colSize, totalRules); i++)
-            {
-                var rule = allRules[i];
-                var ruleId = rule.Id;
-                var isEnabled = enabledIds.Contains(ruleId) || (enabledIds.Count == 0 && rule.EnabledByDefault);
-                var chk = new CheckBox
-                {
-                    Content = $"{rule.DefaultIcon} {rule.Name}",
-                    IsChecked = isEnabled
-                };
-                chk.IsCheckedChanged += (a, b) =>
-                {
-                    if (chk.IsChecked == true)
-                    {
-                        if (!enabledIds.Contains(ruleId)) enabledIds.Add(ruleId);
-                    }
-                    else
-                    {
-                        enabledIds.Remove(ruleId);
-                    }
-                    AutoSave();
-                };
-                colPanel.Children.Add(chk);
-            }
-
-            columnsWrap.Children.Add(colPanel);
-
-            // 在第一列和第二列之间加垂直分割线
-            if (col < 2)
-            {
-                var vSep = new Border
-                {
-                    Width = 1,
-                    Height = colSize * 36,
-                    Background = new SolidColorBrush(Color.Parse("#30FFFFFF")),
-                    VerticalAlignment = VerticalAlignment.Stretch,
-                    Margin = new Thickness(0, 4, 0, 4)
-                };
-                columnsWrap.Children.Add(vSep);
-            }
-        }
-
-        rulePanel.Children.Add(columnsWrap);
-        s.Children.Add(Expander("提醒规则", "勾选要启用的天气变化提醒类型", rulePanel));
-
-        s.Children.Add(Info("天气变化提醒为测试版功能，当前内置 " + totalRules + " 条规则。随机刷新区间控制每次刷新提醒时的随机延迟秒数。"));
         return s;
     }
 
@@ -1761,7 +1568,7 @@ public class UnifiedSettingsPage : SettingsPageBase
             FontWeight = FontWeight.Bold,
             Foreground = new SolidColorBrush(Color.Parse("#FF2196F3"))
         });
-        var versionBlock = new TextBlock { Text = "版本: v1.4.0.0", FontSize = 14, Opacity = 0.7 };
+        var versionBlock = new TextBlock { Text = "版本: v1.4.0.1", FontSize = 14, Opacity = 0.7 };
         BindThemeForeground(versionBlock);
         infoPanel.Children.Add(versionBlock);
         var authorBlock = new TextBlock { Text = "作者: fengjian868", FontSize = 14, Opacity = 0.7 };
@@ -1786,11 +1593,17 @@ public class UnifiedSettingsPage : SettingsPageBase
         s.Children.Add(Card(infoPanel));
 
         var changelogPanel = new StackPanel { Spacing = 6, Margin = new Thickness(16, 12, 16, 12) };
-        var changelogTitle = new TextBlock { Text = "v1.4.0.0 更新日志", FontSize = 16, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8) };
+        var changelogTitle = new TextBlock { Text = "v1.4.0.1 更新日志", FontSize = 16, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8) };
         BindThemeForeground(changelogTitle);
         changelogPanel.Children.Add(changelogTitle);
         var changelogItems = new[]
         {
+            "V1.4.0.1",
+            "",
+            "--移除--",
+            "1.移除天气变化提醒组件及相关规则引擎",
+            "2.移除下课自动还原后台服务及设置",
+            "",
             "V1.4.0.0",
             "",
             "--新增--",
@@ -1812,7 +1625,7 @@ public class UnifiedSettingsPage : SettingsPageBase
             BindThemeForeground(itemBlock);
             changelogPanel.Children.Add(itemBlock);
         }
-        s.Children.Add(Expander("更新日志", "v1.4.0.0 更新内容", changelogPanel, expanded: true));
+        s.Children.Add(Expander("更新日志", "v1.4.0.1 更新内容", changelogPanel, expanded: true));
 
         var featurePanel = new StackPanel { Spacing = 6, Margin = new Thickness(16, 12, 16, 12) };
         var featureItems = new[]
@@ -1830,9 +1643,7 @@ public class UnifiedSettingsPage : SettingsPageBase
             "- 大考倒计时（中考/高考倒计时）",
             "- 世界时钟（多城市时间）",
             "- 学习时长统计（今日学习时长、排除时间段）",
-            "- 课程表联动[测试版]（当前课程/课间倒计时）",
-            "- 天气变化提醒[测试版]（降雨/闪电等变化提示）",
-            "- 下课自动还原[测试版]（下课后自动关闭非白名单进程窗口，设置中开启）"
+            "- 课程表联动[测试版]（当前课程/课间倒计时）"
         };
         foreach (var item in featureItems)
         {
@@ -1846,7 +1657,7 @@ public class UnifiedSettingsPage : SettingsPageBase
         var expPanel = new StackPanel { Spacing = 8, Margin = new Thickness(16, 12, 16, 12) };
         var expDesc = new TextBlock
         {
-            Text = "测试版功能包含：天气变化提醒、课程表联动、下课自动还原、前台窗口变化触发器、天气预警触发器。\n下课自动还原为设置功能，开启后在设置页配置即可生效，无需添加组件。\n这些功能仍在开发中，可能不稳定。开启后需重启 ClassIsland 才能生效。",
+            Text = "测试版功能包含：课程表联动、前台窗口变化触发器。\n这些功能仍在开发中，可能不稳定。开启后需重启 ClassIsland 才能生效。",
             FontSize = 12,
             Opacity = 0.7
         };
@@ -1893,83 +1704,6 @@ public class UnifiedSettingsPage : SettingsPageBase
         var footerBlock = new TextBlock { Text = "Made with love for ClassIsland", FontSize = 12, Opacity = 0.5, Margin = new Thickness(0, 8, 0, 0) };
         BindThemeForeground(footerBlock);
         s.Children.Add(footerBlock);
-        return s;
-    }
-
-    /// <summary>
-    /// 下课自动还原设置面板（实验性功能）。
-    /// 该功能为后台服务，无需在布局中添加组件，开启后下课后自动关闭非白名单窗口。
-    /// </summary>
-    Control BuildClassResetPanel()
-    {
-        var s = new StackPanel { Spacing = 0 };
-
-        var basePanel = new StackPanel { Spacing = 0 };
-        basePanel.Children.Add(SettingItem("启用下课自动还原", "开启后下课后自动关闭非白名单进程窗口，还原桌面状态",
-            Toggle(_svc.Settings.ClassResetEnabled, v => { _svc.Settings.ClassResetEnabled = v; AutoSave(); })));
-        basePanel.Children.Add(Separator());
-        basePanel.Children.Add(SettingItem("触发延迟（秒）", "下课后等待多少秒再执行还原",
-            Number(_svc.Settings.ClassResetTriggerDelay, 0, 300, v => { _svc.Settings.ClassResetTriggerDelay = v; AutoSave(); })));
-        s.Children.Add(Expander("基础设置", "下课自动还原的开关与触发时机", basePanel, expanded: true));
-
-        // 进程白名单
-        var wlPanel = new StackPanel { Spacing = 0 };
-        var wlListPanel = new StackPanel { Spacing = 0 };
-        void RefreshWhitelist()
-        {
-            wlListPanel.Children.Clear();
-            var list = _svc.Settings.ClassResetProcessWhitelist;
-            for (int i = 0; i < list.Count; i++)
-            {
-                int idx = i;
-                var item = list[idx];
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(16, 8, 16, 8) };
-                var nameBox = Text(item, 160, v => { list[idx] = v; AutoSave(); });
-                var delBtn = new Button { Content = "删除", Padding = new Thickness(6, 2), Foreground = new SolidColorBrush(Color.Parse("#FFE53935")) };
-                delBtn.Click += (a, e) => { list.RemoveAt(idx); AutoSave(); RefreshWhitelist(); };
-                row.Children.Add(nameBox);
-                row.Children.Add(delBtn);
-                wlListPanel.Children.Add(row);
-                if (i < list.Count - 1) wlListPanel.Children.Add(Separator());
-            }
-        }
-        RefreshWhitelist();
-        wlPanel.Children.Add(wlListPanel);
-        var addWlBtn = new Button { Content = "+ 添加进程", Padding = new Thickness(12, 4), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(16, 4, 16, 8) };
-        addWlBtn.Click += (a, e) => { _svc.Settings.ClassResetProcessWhitelist.Add("新进程"); AutoSave(); RefreshWhitelist(); };
-        wlPanel.Children.Add(addWlBtn);
-        wlPanel.Children.Add(Info("进程名（不含 .exe），匹配时忽略大小写。系统关键进程（explorer、ClassIsland 等）已内置保护，无需添加。"));
-        s.Children.Add(Expander("进程白名单", "这些进程的窗口不会被关闭", wlPanel));
-
-        // 关键词过滤
-        var kwPanel = new StackPanel { Spacing = 0 };
-        var kwListPanel = new StackPanel { Spacing = 0 };
-        void RefreshKeywords()
-        {
-            kwListPanel.Children.Clear();
-            var list = _svc.Settings.ClassResetKeywords;
-            for (int i = 0; i < list.Count; i++)
-            {
-                int idx = i;
-                var item = list[idx];
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(16, 8, 16, 8) };
-                var kwBox = Text(item, 160, v => { list[idx] = v; AutoSave(); });
-                var delBtn = new Button { Content = "删除", Padding = new Thickness(6, 2), Foreground = new SolidColorBrush(Color.Parse("#FFE53935")) };
-                delBtn.Click += (a, e) => { list.RemoveAt(idx); AutoSave(); RefreshKeywords(); };
-                row.Children.Add(kwBox);
-                row.Children.Add(delBtn);
-                kwListPanel.Children.Add(row);
-                if (i < list.Count - 1) kwListPanel.Children.Add(Separator());
-            }
-        }
-        RefreshKeywords();
-        kwPanel.Children.Add(kwListPanel);
-        var addKwBtn = new Button { Content = "+ 添加关键词", Padding = new Thickness(12, 4), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(16, 4, 16, 8) };
-        addKwBtn.Click += (a, e) => { _svc.Settings.ClassResetKeywords.Add("新关键词"); AutoSave(); RefreshKeywords(); };
-        kwPanel.Children.Add(addKwBtn);
-        kwPanel.Children.Add(Info("留空则关闭所有非白名单窗口；填写关键词后，只关闭窗口标题或进程名包含关键词的窗口。"));
-        s.Children.Add(Expander("关键词过滤", "只关闭匹配关键词的窗口", kwPanel));
-
         return s;
     }
 
