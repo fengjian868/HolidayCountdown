@@ -907,34 +907,10 @@ public class UnifiedSettingsPage : SettingsPageBase
             Text(_svc.Settings.AfterSchoolEndText, 200, v => { _svc.Settings.AfterSchoolEndText = v; AutoSave(); })));
         s.Children.Add(Expander("放学", "放学提醒设置", schoolPanel));
 
-        s.Children.Add(Expander("课程联动", "根据课程表/临时课程显示问候语", BuildClassGreetingPanel()));
         s.Children.Add(Expander("时段文案", "自定义多个时间段的问候语", BuildTimeSlotPanel()));
         s.Children.Add(Expander("特殊日期", "设置特定星期几的问候语", BuildSpecialDatePanel()));
 
         return s;
-    }
-
-    StackPanel BuildClassGreetingPanel()
-    {
-        var panel = new StackPanel { Spacing = 0 };
-        panel.Children.Add(SettingItem("启用课程联动问候语", "根据ClassIsland课程表（含临时课程）显示对应问候",
-            Toggle(_svc.Settings.ClassGreetingEnabled, v => { _svc.Settings.ClassGreetingEnabled = v; AutoSave(); })));
-        panel.Children.Add(Separator());
-        panel.Children.Add(SettingItem("上课模板", "{A}=学科名 {C}=状态（兼容: {subject} {state}）",
-            Text(_svc.Settings.ClassGreetingOnClassTemplate, 260, v => { _svc.Settings.ClassGreetingOnClassTemplate = v; AutoSave(); })));
-        panel.Children.Add(Separator());
-        panel.Children.Add(SettingItem("课间模板", "{B}=下节课名 {C}=状态（兼容: {next} {state}）",
-            Text(_svc.Settings.ClassGreetingBreakTemplate, 260, v => { _svc.Settings.ClassGreetingBreakTemplate = v; AutoSave(); })));
-        panel.Children.Add(Separator());
-        panel.Children.Add(SettingItem("准备上课模板", "{B}=下节课名 {C}=状态（兼容: {next} {state}）",
-            Text(_svc.Settings.ClassGreetingPrepareTemplate, 260, v => { _svc.Settings.ClassGreetingPrepareTemplate = v; AutoSave(); })));
-        panel.Children.Add(Separator());
-        panel.Children.Add(SettingItem("放学模板", "{C}=状态（兼容: {state}）",
-            Text(_svc.Settings.ClassGreetingAfterSchoolTemplate, 260, v => { _svc.Settings.ClassGreetingAfterSchoolTemplate = v; AutoSave(); })));
-        panel.Children.Add(Separator());
-        panel.Children.Add(SettingItem("无课程模板", "{C}=状态（兼容: {state}）",
-            Text(_svc.Settings.ClassGreetingNoClassTemplate, 260, v => { _svc.Settings.ClassGreetingNoClassTemplate = v; AutoSave(); })));
-        return panel;
     }
 
     StackPanel BuildTimeSlotPanel()

@@ -131,14 +131,6 @@ public class PluginSettings
     public string ClassScheduleAfterSchoolTemplate { get; set; } = "{afterIcon}放学了";
     public string ClassScheduleNoClassTemplate { get; set; } = "{noClassIcon}{text}";
 
-    // 课程联动问候语
-    public bool ClassGreetingEnabled { get; set; } = false;
-    public string ClassGreetingOnClassTemplate { get; set; } = "正在上{A}，加油 📖";
-    public string ClassGreetingBreakTemplate { get; set; } = "课间休息，下节{B} ☕";
-    public string ClassGreetingPrepareTemplate { get; set; } = "准备上{B}，拿好课本 🔔";
-    public string ClassGreetingAfterSchoolTemplate { get; set; } = "放学啦，今天辛苦了 🏠";
-    public string ClassGreetingNoClassTemplate { get; set; } = "暂无课程，好好休息 📅";
-
     // 学习时长统计
     public bool StudyTimeEnabled { get; set; } = true;
     public bool StudyTimeShowIcon { get; set; } = true;
