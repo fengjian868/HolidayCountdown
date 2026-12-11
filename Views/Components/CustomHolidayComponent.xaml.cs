@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -8,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using ClassIsland.Core.Abstractions.Controls;
 using ClassIsland.Core.Attributes;
+using HolidayCountdown.Models.ComponentSettings;
 using HolidayCountdown.Services;
 
 namespace HolidayCountdown.Views.Components;
@@ -18,7 +20,7 @@ namespace HolidayCountdown.Views.Components;
     "\uE8BD",
     "只显示你添加的自定义节日倒计时"
 )]
-public class CustomHolidayComponent : ComponentBase
+public class CustomHolidayComponent : ComponentBase<CustomHolidaySettings>
 {
     private DispatcherTimer _timer = null!;
     private StackPanel _main = null!;
@@ -38,18 +40,69 @@ public class CustomHolidayComponent : ComponentBase
         Dispatcher.UIThread.Post(Update);
     }
 
+    /// <summary>
+    /// 获取当前组件实例专属的 CustomHolidaySettings。
+    /// ClassIsland 会为每个组件实例注入独立的 settings 对象到 SettingsInternal（或 Settings）。
+    /// 兜底：通过反射从基类拿到 SettingsInternal（赋值的是注册时的 TSettings 实例）。
+    /// </summary>
+    CustomHolidaySettings? GetMySettings()
+    {
+        // 优先使用泛型基类直接暴露的 Settings（如果 ClassIsland 泛型版有）
+        var direct = typeof(ComponentBase<CustomHolidaySettings>).GetProperty("Settings",
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (direct != null)
+        {
+            var val = direct.GetValue(this);
+            if (val is CustomHolidaySettings cs && (cs.SelectedNames?.Any() == true || cs.DisplayCount > 0))
+                return cs;
+        }
+
+        // 兜底：SettingsInternal 属性（赋值的可能是 UI 类 CustomHolidayComponentSettings）
+        var internalProp = typeof(ComponentBase).GetProperty("SettingsInternal",
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (internalProp != null)
+        {
+            var ui = internalProp.GetValue(this);
+            if (ui == null) return null;
+
+            // 尝试从 UI 类里拿 Settings 属性（UI 类继承 ComponentBase<CustomHolidaySettings>）
+            var settingsProp = ui.GetType().GetProperty("Settings",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (settingsProp != null && settingsProp.GetValue(ui) is CustomHolidaySettings cs2)
+                return cs2;
+
+            // 或者 SettingsInternal 直接就是 POCO
+            if (ui is CustomHolidaySettings cs3) return cs3;
+        }
+
+        return null;
+    }
+
     void Update()
     {
         _main.Children.Clear();
         if (_svc == null) return;
-        var s = _svc.Settings; var now = DateTime.Now;
-        var list = s.CustomHolidays.Select(h =>
+        var s = _svc.Settings;
+        var now = DateTime.Now;
+        var mySettings = GetMySettings();
+
+        // 每个组件独立覆盖显示数量
+        int displayCount = mySettings?.DisplayCount > 0 ? mySettings.DisplayCount : s.CustomHolidayDisplayCount;
+
+        var list = s.CustomHolidays.AsEnumerable();
+
+        // 独立过滤：SelectedNames 为空/null 表示显示全部（向后兼容）
+        var selected = mySettings?.SelectedNames?.Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
+        if (selected != null && selected.Count > 0)
+            list = list.Where(h => selected.Contains(h.Name, StringComparer.Ordinal));
+
+        list = list.Select(h =>
         {
             var d = h.Date;
             if (h.RepeatYearly && d.Year < now.Year) d = new DateTime(now.Year, h.Date.Month, h.Date.Day);
             if (h.RepeatYearly && h.Date.Month == 2 && h.Date.Day == 29 && !DateTime.IsLeapYear(now.Year)) d = new DateTime(now.Year, 2, 28);
             return new { h.Name, Date = d, h.RepeatYearly };
-        }).Where(h => h.Date.Date >= now.Date).OrderBy(h => h.Date).Take(s.CustomHolidayDisplayCount).ToList();
+        }).Where(h => h.Date.Date >= now.Date).OrderBy(h => h.Date).Take(displayCount).ToList();
 
         if (list.Count == 0) { var emptyTb = new TextBlock { Text = "暂无自定义节日", Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center }; emptyTb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush")); _main.Children.Add(emptyTb); return; }
 
