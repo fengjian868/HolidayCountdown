@@ -64,7 +64,9 @@ public class HolidayCountdownComponent : ComponentBase
         {
             var rd = (int)(wr.Date.Date - DateTime.Now.Date).TotalDays;
             if (rd <= _svc.Settings.WorkdayReminderDays)
-                workdayReminderText = rd == 0 ? "⚠️ 明天调休上课" : $"⚠️ {rd}天后调休上课";
+                workdayReminderText = rd == 0 ? "⚠️ 今天调休上课"
+                    : rd == 1 ? "⚠️ 明天调休上课"
+                    : $"⚠️ {rd}天后调休上课";
         }
 
         // 根据设置选择是否包含明年的节日
