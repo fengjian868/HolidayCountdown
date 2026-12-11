@@ -89,14 +89,15 @@ public class CustomHolidayComponent : ComponentBase<CustomHolidaySettings>
         // 每个组件独立覆盖显示数量
         int displayCount = mySettings?.DisplayCount > 0 ? mySettings.DisplayCount : s.CustomHolidayDisplayCount;
 
-        var list = s.CustomHolidays.AsEnumerable();
+        // 先过滤，再做每年滚动 + 排序 + 数量限制
+        var source = s.CustomHolidays.AsEnumerable();
 
         // 独立过滤：SelectedNames 为空/null 表示显示全部（向后兼容）
         var selected = mySettings?.SelectedNames?.Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
         if (selected != null && selected.Count > 0)
-            list = list.Where(h => selected.Contains(h.Name, StringComparer.Ordinal));
+            source = source.Where(h => selected.Contains(h.Name, StringComparer.Ordinal));
 
-        list = list.Select(h =>
+        var list = source.Select(h =>
         {
             var d = h.Date;
             if (h.RepeatYearly && d.Year < now.Year) d = new DateTime(now.Year, h.Date.Month, h.Date.Day);
