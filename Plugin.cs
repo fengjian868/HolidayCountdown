@@ -22,7 +22,6 @@ public class Plugin : PluginBase
         services.AddComponent<Views.Components.SmartWeatherComponent>();
         services.AddComponent<Views.Components.ExamCountdownComponent, Views.ComponentSettings.ExamCountdownComponentSettings>();
         services.AddComponent<Views.Components.WorldClockComponent, Views.ComponentSettings.WorldClockComponentSettings>();
-        services.AddComponent<Views.Components.WeatherSummaryComponent>();
         services.AddComponent<Views.Components.MinorHolidayCountdownComponent, Views.ComponentSettings.MinorHolidayCountdownComponentSettings>();
 
         services.AddAction<Automation.Actions.OpenUsbDriveAction>();
