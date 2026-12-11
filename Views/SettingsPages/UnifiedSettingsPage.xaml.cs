@@ -1348,7 +1348,7 @@ public class UnifiedSettingsPage : SettingsPageBase
         s.Children.Add(Expander("温度提醒", "自定义各温度区间的穿衣提醒文案", BuildTempPanel()));
         s.Children.Add(Expander("天气关键词", "根据天气关键词匹配显示文案", BuildWeatherGreetingPanel()));
 
-        s.Children.Add(Info("天气数据来自ClassIsland内置天气服务，每分钟自动刷新一次。"));
+        s.Children.Add(Info("天气数据来自ClassIsland内置天气服务，约每 5 分钟自动刷新一次；组件已改为事件驱动，数据一更新立即显示。"));
         return s;
     }
 

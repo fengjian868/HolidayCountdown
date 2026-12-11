@@ -21,11 +21,10 @@ namespace HolidayCountdown.Views.Components;
     "B2C3D4E5-F6A7-8901-BCDE-F23456789012",
     "天气问候",
     "\uE4DB",
-    "读取ClassIsland天气，1分钟刷新，含温度问候、预警、下雨/停雨倒计时"
+    "读取ClassIsland天气，数据变化时自动刷新，含温度问候、预警、下雨/停雨倒计时"
 )]
 public class WeatherGreetingComponent : ComponentBase
 {
-    private DispatcherTimer _timer = null!;
     private StackPanel _panel = null!;
     private HolidayService? _svc;
 
@@ -40,17 +39,39 @@ public class WeatherGreetingComponent : ComponentBase
         };
         Content = _panel;
 
-        // 每分钟读取一次已有天气数据（不主动调用 QueryWeatherAsync 刷新）
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-        _timer.Tick += (s, e) => Dispatcher.UIThread.Post(() => Update());
-        _timer.Start();
-
         Dispatcher.UIThread.Post(() =>
         {
             _svc = new HolidayService();
             HolidayService.SettingsChanged += OnSettingsChanged;
+
+            // 反射订阅 ClassIsland SettingsService.Settings.PropertyChanged
+            // 当 LastWeatherInfo 属性变化时（ClassIsland 天气刷新）触发 UI 重绘
+            HookWeatherPropertyChanged();
+
             Update();
         });
+    }
+
+    /// <summary>
+    /// 反射订阅 ClassIsland SettingsService.Settings.PropertyChanged。
+    /// 当 LastWeatherInfo 变化时自动触发 Update()，彻底代替每分钟 DispatcherTimer 轮询。
+    /// ClassIsland WeatherService 内部自己是 5 分钟刷一次天气，变了我们马上感知。
+    /// </summary>
+    void HookWeatherPropertyChanged()
+    {
+        try
+        {
+            var settings = GetSettingsServiceSettings();
+            if (settings is System.ComponentModel.INotifyPropertyChanged inpc)
+            {
+                inpc.PropertyChanged += (s, e) =>
+                {
+                    if (e.PropertyName == "LastWeatherInfo")
+                        Dispatcher.UIThread.Post(Update);
+                };
+            }
+        }
+        catch { /* 忽略：ClassIsland 可能版本不同没有这个属性 */ }
     }
 
     void OnSettingsChanged()

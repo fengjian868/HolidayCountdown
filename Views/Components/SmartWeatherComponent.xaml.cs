@@ -22,7 +22,6 @@ namespace HolidayCountdown.Views.Components;
 )]
 public class SmartWeatherComponent : ComponentBase
 {
-    private DispatcherTimer _timer = null!;
     private StackPanel _root = null!;
     private HolidayService? _svc;
 
@@ -37,14 +36,27 @@ public class SmartWeatherComponent : ComponentBase
         };
         Content = _root;
 
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-        _timer.Tick += (s, e) => Update();
-        _timer.Start();
-
         Dispatcher.UIThread.Post(() =>
         {
             _svc = new HolidayService();
             HolidayService.SettingsChanged += OnSettingsChanged;
+
+            // 反射订阅 ClassIsland SettingsService.Settings.PropertyChanged
+            // 当 LastWeatherInfo 属性变化时（ClassIsland 天气刷新）触发 UI 重绘
+            try
+            {
+                var settings = GetSettingsServiceSettings();
+                if (settings is System.ComponentModel.INotifyPropertyChanged inpc)
+                {
+                    inpc.PropertyChanged += (s, e) =>
+                    {
+                        if (e.PropertyName == "LastWeatherInfo")
+                            Dispatcher.UIThread.Post(Update);
+                    };
+                }
+            }
+            catch { /* 忽略：ClassIsland 可能版本不同没有这个属性 */ }
+
             Update();
         });
     }
