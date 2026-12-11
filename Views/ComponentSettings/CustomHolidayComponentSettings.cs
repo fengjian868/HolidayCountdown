@@ -17,6 +17,8 @@ namespace HolidayCountdown.Views.ComponentSettings;
 /// </summary>
 public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySettings>
 {
+    private StackPanel _listPanel = null!;
+
     public CustomHolidayComponentSettings()
     {
         // 确保 Festivals 不为 null
@@ -42,34 +44,9 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
             TextWrapping = TextWrapping.Wrap
         });
 
-        // 节日列表容器（刷新时重建）
-        var listPanel = new StackPanel { Spacing = 0 };
-
-        Control BuildList()
-        {
-            listPanel.Children.Clear();
-            var festivals = Settings.Festivals ?? new List<CustomHoliday>();
-
-            if (festivals.Count == 0)
-            {
-                listPanel.Children.Add(new TextBlock
-                {
-                    Text = "（暂无节日，添加一个吧）",
-                    Opacity = 0.5
-                });
-                return listPanel;
-            }
-
-            for (int i = 0; i < festivals.Count; i++)
-            {
-                listPanel.Children.Add(MakeItem(festivals[i], BuildList));
-                if (i < festivals.Count - 1)
-                    listPanel.Children.Add(new Separator { Margin = new Thickness(0, 4, 0, 4) });
-            }
-            return listPanel;
-        }
-
-        mainPanel.Children.Add(BuildList());
+        _listPanel = new StackPanel { Spacing = 0 };
+        RebuildList();
+        mainPanel.Children.Add(_listPanel);
 
         // 添加按钮
         var addBtn = new Button
@@ -86,7 +63,7 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
                 Date = DateTime.Today.AddDays(1),
                 RepeatYearly = false
             });
-            BuildList();
+            RebuildList();
         };
         mainPanel.Children.Add(addBtn);
 
@@ -127,9 +104,36 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
     }
 
     /// <summary>
-    /// 单个节日编辑行：名称 + 日期 + 每年重复 + 删除按钮。
+    /// 重建整个节日列表面板（添加/删除后调用）。
     /// </summary>
-    static Control MakeItem(CustomHoliday h, Action rebuild)
+    void RebuildList()
+    {
+        _listPanel.Children.Clear();
+        var festivals = Settings.Festivals ?? new List<CustomHoliday>();
+
+        if (festivals.Count == 0)
+        {
+            _listPanel.Children.Add(new TextBlock
+            {
+                Text = "（暂无节日，添加一个吧）",
+                Opacity = 0.5
+            });
+            return;
+        }
+
+        for (int i = 0; i < festivals.Count; i++)
+        {
+            _listPanel.Children.Add(MakeItem(festivals[i]));
+            if (i < festivals.Count - 1)
+                _listPanel.Children.Add(new Separator { Margin = new Thickness(0, 4, 0, 4) });
+        }
+    }
+
+    /// <summary>
+    /// 单个节日编辑行：名称 + 日期 + 每年重复 + 删除按钮。
+    /// 实例方法，直接访问 Settings 做增删改。
+    /// </summary>
+    Control MakeItem(CustomHoliday h)
     {
         var g = new Grid
         {
@@ -176,11 +180,8 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
         var delBtn = new Button { Content = "🗑", Width = 36 };
         delBtn.Click += (a, b) =>
         {
-            // 注意：不能直接在遍历时 Remove 然后重建，rebuild 会重新遍历。
-            // 这里通过 parent Settings.Festivals 列表移除，然后重建整个面板。
-            var parent = FindSettingsInstance(delBtn);
-            parent?.Festivals?.Remove(h);
-            rebuild();
+            Settings.Festivals?.Remove(h);
+            RebuildList();
         };
         Grid.SetColumn(delBtn, 3);
 
@@ -189,20 +190,5 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
         g.Children.Add(yearlyCb);
         g.Children.Add(delBtn);
         return g;
-    }
-
-    /// <summary>
-    /// 从按钮向上反射找到 CustomHolidayComponentSettings 实例，
-    /// 以便拿到 Settings.Festivals 做删除操作。
-    /// </summary>
-    static CustomHolidayComponentSettings? FindSettingsInstance(AvaloniaObject? child)
-    {
-        var el = child;
-        while (el != null)
-        {
-            if (el is CustomHolidayComponentSettings s) return s;
-            el = VisualTreeHelper.GetParent(el);
-        }
-        return null;
     }
 }
