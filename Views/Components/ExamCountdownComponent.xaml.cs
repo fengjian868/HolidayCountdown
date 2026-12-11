@@ -99,7 +99,7 @@ public class ExamCountdownComponent : ComponentBase
             {
                 // 黑白/灰度颜色跟随主题，带颜色则保持用户设置
                 if (fg.R == fg.G && fg.G == fg.B)
-                    _txt[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+                    _txt.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
                 else
                     _txt.Foreground = new SolidColorBrush(fg);
             }

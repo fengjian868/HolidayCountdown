@@ -51,7 +51,7 @@ public class CustomHolidayComponent : ComponentBase
             return new { h.Name, Date = d, h.RepeatYearly };
         }).Where(h => h.Date.Date >= now.Date).OrderBy(h => h.Date).Take(s.CustomHolidayDisplayCount).ToList();
 
-        if (list.Count == 0) { var emptyTb = new TextBlock { Text = "暂无自定义节日", Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center }; emptyTb[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush"); _main.Children.Add(emptyTb); return; }
+        if (list.Count == 0) { var emptyTb = new TextBlock { Text = "暂无自定义节日", Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center }; emptyTb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush")); _main.Children.Add(emptyTb); return; }
 
         // 所有节日横向排列
         var container = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -64,7 +64,7 @@ public class CustomHolidayComponent : ComponentBase
             if (s.CustomHolidayShowDays)
             {
                 var daysTb = new TextBlock { Text = days == 0 ? "就是今天！" : $"还有 {days} 天", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
-                daysTb[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+                daysTb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
                 item.Children.Add(daysTb);
             }
             container.Children.Add(item);

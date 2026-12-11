@@ -35,7 +35,7 @@ public class WeatherSummaryComponent : ComponentBase
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
-        _main[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+        _main.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
         Content = _main;
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };

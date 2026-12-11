@@ -123,7 +123,7 @@ public class MinorHolidayCountdownComponent : ComponentBase
         if (next.Count == 0)
         {
             var tb = new TextBlock { Text = "暂无小节日", Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center };
-            tb[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+            tb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
             _main.Children.Add(tb);
             return;
         }
@@ -137,13 +137,13 @@ public class MinorHolidayCountdownComponent : ComponentBase
                 item.Children.Add(new TextBlock { Text = icon, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
 
             item.Children.Add(new TextBlock { Text = name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            item[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+            item.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
 
             if (showDays)
             {
                 var daysText = days == 0 ? "今天" : $"{days}天";
                 var daysTb = new TextBlock { Text = daysText, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
-                daysTb[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+                daysTb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
                 item.Children.Add(daysTb);
             }
 

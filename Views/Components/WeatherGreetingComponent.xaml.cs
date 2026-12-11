@@ -152,7 +152,7 @@ public class WeatherGreetingComponent : ComponentBase
                 {
                     var color = GetTempBrush(temp);
                     if (color != null) tb.Foreground = color;
-                    else tb[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+                    else tb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
                 }
                 else if (block.Key == "H" || block.Key == "E" && block.Text.Contains("未刷新"))
                 {
@@ -160,7 +160,7 @@ public class WeatherGreetingComponent : ComponentBase
                 }
                 else
                 {
-                    tb[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+                    tb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
                 }
                 _panel.Children.Add(tb);
             }
@@ -168,14 +168,14 @@ public class WeatherGreetingComponent : ComponentBase
             if (_panel.Children.Count == 0)
             {
                 var empty = new TextBlock { Text = "天气数据不可用", Opacity = 0.7 };
-                empty[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+                empty.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
                 _panel.Children.Add(empty);
             }
         }
         catch
         {
             var err = new TextBlock { Text = "天气数据不可用", Opacity = 0.7 };
-            err[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+            err.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
             _panel.Children.Add(err);
         }
     }

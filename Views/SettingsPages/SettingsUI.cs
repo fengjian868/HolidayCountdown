@@ -26,7 +26,7 @@ public static class SettingsUI
     /// </summary>
     static void BindThemeForeground(TextBlock textBlock)
     {
-        textBlock[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+        textBlock.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
     }
 
     /// <summary>

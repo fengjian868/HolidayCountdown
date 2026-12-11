@@ -53,7 +53,7 @@ public partial class VacationCountdownComponent : ComponentBase
             HorizontalAlignment = hAlign,
             VerticalAlignment = vAlign
         };
-        tb[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+        tb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
         return tb;
     }
 

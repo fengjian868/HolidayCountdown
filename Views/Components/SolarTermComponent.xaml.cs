@@ -278,7 +278,7 @@ public class SolarTermComponent : ComponentBase
                 VerticalAlignment = VerticalAlignment.Center,
                 Opacity = 0.8,
             };
-            daysBlock[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+            daysBlock.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
             _panel.Children.Add(daysBlock);
 
             if (days == 0)

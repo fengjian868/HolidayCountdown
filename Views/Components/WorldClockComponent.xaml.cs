@@ -123,7 +123,7 @@ public class WorldClockComponent : ComponentBase
         if (followTheme)
         {
             // 跟随 ClassIsland 主题前景色
-            tb[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush");
+            tb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush"));
         }
         else
         {
