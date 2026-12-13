@@ -21,107 +21,130 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
 
     public CustomHolidayComponentSettings()
     {
-        try
+        var mainPanel = new StackPanel
         {
-            if (Settings.Festivals == null) Settings.Festivals = new List<CustomHoliday>();
+            Spacing = 10,
+            Margin = new Thickness(16, 12)
+        };
 
-            var mainPanel = new StackPanel
-            {
-                Spacing = 10,
-                Margin = new Thickness(16, 12)
-            };
+        mainPanel.Children.Add(new TextBlock
+        {
+            Text = "🎂 本组件独立节日列表",
+            FontSize = 16,
+            FontWeight = FontWeight.Bold
+        });
 
-            mainPanel.Children.Add(new TextBlock
+        mainPanel.Children.Add(new TextBlock
+        {
+            Text = "这里添加的节日仅在本组件显示。列表为空时回退用全局节日。",
+            Opacity = 0.75,
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        _listPanel = new StackPanel { Spacing = 0 };
+        // 先放占位，等 Loaded 再 RebuildList（那时 Settings 已注入）
+        _listPanel.Children.Add(new TextBlock
+        {
+            Text = "加载中...",
+            Opacity = 0.6
+        });
+        mainPanel.Children.Add(_listPanel);
+
+        // 添加按钮
+        var addBtn = new Button
+        {
+            Content = "➕ 添加节日",
+            Padding = new Thickness(12, 6),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        addBtn.Click += (s, e) =>
+        {
+            SafeSettings.Festivals.Add(new CustomHoliday
             {
-                Text = "🎂 本组件独立节日列表",
-                FontSize = 16,
-                FontWeight = FontWeight.Bold
+                Name = "新节日",
+                Date = DateTime.Today.AddDays(1),
+                RepeatYearly = false
             });
-
-            mainPanel.Children.Add(new TextBlock
-            {
-                Text = "这里添加的节日仅在本组件显示。列表为空时回退用全局节日。",
-                Opacity = 0.75,
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            _listPanel = new StackPanel { Spacing = 0 };
             RebuildList();
-            mainPanel.Children.Add(_listPanel);
+        };
+        mainPanel.Children.Add(addBtn);
 
-            // 添加按钮
-            var addBtn = new Button
-            {
-                Content = "➕ 添加节日",
-                Padding = new Thickness(12, 6),
-                HorizontalAlignment = HorizontalAlignment.Left
-            };
-            addBtn.Click += (s, e) =>
-            {
-                Settings.Festivals.Add(new CustomHoliday
-                {
-                    Name = "新节日",
-                    Date = DateTime.Today.AddDays(1),
-                    RepeatYearly = false
-                });
-                RebuildList();
-            };
-            mainPanel.Children.Add(addBtn);
-
-            // 分隔
-            mainPanel.Children.Add(new Border
-            {
-                Height = 1,
-                Background = Brushes.Gray,
-                Opacity = 0.2,
-                Margin = new Thickness(0, 12, 0, 8)
-            });
-
-            // 显示数量（组件独立覆盖）
-            var displayRow = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            displayRow.Children.Add(new TextBlock { Text = "显示数量（0=沿用全局）" });
-            var numBox = new NumericUpDown
-            {
-                Minimum = 0,
-                Maximum = 20,
-                Value = Settings.DisplayCount,
-                Width = 80
-            };
-            numBox.ValueChanged += (s, e) => Settings.DisplayCount = (int)numBox.Value;
-            displayRow.Children.Add(numBox);
-            mainPanel.Children.Add(displayRow);
-
-            Content = new ScrollViewer
-            {
-                Content = mainPanel,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-            };
-        }
-        catch (Exception ex)
+        // 分隔
+        mainPanel.Children.Add(new Border
         {
-            // 任何异常都不能让组件设置面板加载失败
-            Content = new TextBlock
+            Height = 1,
+            Background = Brushes.Gray,
+            Opacity = 0.2,
+            Margin = new Thickness(0, 12, 0, 8)
+        });
+
+        // 显示数量（组件独立覆盖）
+        var displayRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        displayRow.Children.Add(new TextBlock { Text = "显示数量（0=沿用全局）" });
+        var numBox = new NumericUpDown
+        {
+            Minimum = 0,
+            Maximum = 20,
+            Width = 80
+        };
+        numBox.ValueChanged += (s, e) => SafeSettings.DisplayCount = (int)numBox.Value;
+        displayRow.Children.Add(numBox);
+        mainPanel.Children.Add(displayRow);
+
+        Content = new ScrollViewer
+        {
+            Content = mainPanel,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+
+        // 关键: Settings 在构造函数后才由 ClassIsland 框架注入
+        // 用 Loaded 事件确保 Settings 不为 null 再初始化
+        Loaded += (s, e) =>
+        {
+            try
             {
-                Text = $"⚠ 加载失败: {ex.Message}",
-                Foreground = Brushes.Red,
-                Margin = new Thickness(16)
-            };
+                var settings = SafeSettings;
+                numBox.Value = settings.DisplayCount;
+                RebuildList();
+            }
+            catch (Exception ex)
+            {
+                _listPanel.Children.Clear();
+                _listPanel.Children.Add(new TextBlock
+                {
+                    Text = $"⚠ 加载失败: {ex.Message}",
+                    Foreground = Brushes.Red
+                });
+            }
+        };
+    }
+
+    /// <summary>
+    /// 安全访问 Settings，若为 null 则构造默认实例。
+    /// </summary>
+    CustomHolidaySettings SafeSettings
+    {
+        get
+        {
+            var s = Settings ?? new CustomHolidaySettings();
+            if (s.Festivals == null) s.Festivals = new List<CustomHoliday>();
+            return s;
         }
     }
 
     /// <summary>
-    /// 重建整个节日列表面板（添加/删除后调用）。
+    /// 重建整个节日列表面板。
     /// </summary>
     void RebuildList()
     {
         _listPanel.Children.Clear();
-        var festivals = Settings.Festivals ?? new List<CustomHoliday>();
+        var festivals = SafeSettings.Festivals;
 
         if (festivals.Count == 0)
         {
@@ -142,7 +165,7 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
     }
 
     /// <summary>
-    /// 单个节日编辑行：名称 + 日期 + 每年重复 + 删除按钮。
+    /// 单个节日编辑行。
     /// </summary>
     Control MakeItem(CustomHoliday h)
     {
@@ -150,7 +173,6 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
         {
             Margin = new Thickness(0, 4, 0, 4)
         };
-        // 不用字符串语法（Avalonia 可能不支持 "Auto 100 Auto Auto"），逐个定义
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -166,11 +188,10 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
         nameTb.TextChanged += (a, b) => h.Name = nameTb.Text ?? "";
         Grid.SetColumn(nameTb, 0);
 
-        // 日期 —— Avalonia DatePicker.SelectedDate 是 DateTimeOffset?
-        DateTimeOffset initialDate = h.Date;
+        // 日期
         var datePicker = new DatePicker
         {
-            SelectedDate = initialDate,
+            SelectedDate = new DateTimeOffset(h.Date),
             Margin = new Thickness(0, 0, 8, 0),
             Width = 120
         };
@@ -196,7 +217,7 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
         var delBtn = new Button { Content = "🗑", Width = 36 };
         delBtn.Click += (a, b) =>
         {
-            Settings.Festivals?.Remove(h);
+            SafeSettings.Festivals.Remove(h);
             RebuildList();
         };
         Grid.SetColumn(delBtn, 3);
