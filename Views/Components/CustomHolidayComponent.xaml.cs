@@ -47,6 +47,16 @@ public class CustomHolidayComponent : ComponentBase<CustomHolidaySettings>
 
     void OnMySettingsEdited() => Dispatcher.UIThread.Post(Update);
 
+    /// <summary>
+    /// 把节日日期滚动到指定年份；2/29 在平年用 2/28 代替。
+    /// </summary>
+    static DateTime RollToYear(DateTime date, int year)
+    {
+        if (date.Month == 2 && date.Day == 29 && !DateTime.IsLeapYear(year))
+            return new DateTime(year, 2, 28);
+        return new DateTime(year, date.Month, date.Day);
+    }
+
     void Update()
     {
         _main.Children.Clear();
@@ -73,12 +83,13 @@ public class CustomHolidayComponent : ComponentBase<CustomHolidaySettings>
                 source = source.Where(h => selected.Contains(h.Name, StringComparer.Ordinal));
         }
 
+        // 每年重复的节日滚动到今年；今年日期已过则滚动到明年（否则跨年后永远显示"暂无"）
         var list = source.Select(h =>
         {
-            var d = h.Date;
-            if (h.RepeatYearly && d.Year < now.Year) d = new DateTime(now.Year, h.Date.Month, h.Date.Day);
-            if (h.RepeatYearly && h.Date.Month == 2 && h.Date.Day == 29 && !DateTime.IsLeapYear(now.Year)) d = new DateTime(now.Year, 2, 28);
-            return new { h.Name, Date = d, h.RepeatYearly };
+            if (!h.RepeatYearly) return new { h.Name, Date = h.Date };
+            var d = RollToYear(h.Date, now.Year);
+            if (d.Date < now.Date) d = RollToYear(h.Date, now.Year + 1);
+            return new { h.Name, Date = d };
         }).Where(h => h.Date.Date >= now.Date).OrderBy(h => h.Date).Take(displayCount).ToList();
 
         if (list.Count == 0) { var emptyTb = new TextBlock { Text = "暂无自定义节日", Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center }; emptyTb.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush")); _main.Children.Add(emptyTb); return; }

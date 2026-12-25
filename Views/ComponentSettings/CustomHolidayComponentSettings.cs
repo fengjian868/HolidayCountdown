@@ -24,7 +24,7 @@ namespace HolidayCountdown.Views.ComponentSettings;
 public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySettings>
 {
     private StackPanel _listPanel = null!;
-    private NumericUpDown _numBox = null!;
+    private TextBox _numTb = null!;
 
     public CustomHolidayComponentSettings()
     {
@@ -100,23 +100,18 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
             Text = "显示数量（0=沿用全局）",
             VerticalAlignment = VerticalAlignment.Center
         });
-        // 初始给 0，避免 Value 为 NaN 时数字框显示空白
-        _numBox = new NumericUpDown
+        // 用普通 TextBox 输入数量：ClassIsland 主题下 NumericUpDown 只显示箭头不显示数字
+        _numTb = new TextBox { Text = "0", Width = 80 };
+        _numTb.TextChanged += (s, e) =>
         {
-            Minimum = 0,
-            Maximum = 20,
-            Value = 0,
-            Width = 80
-        };
-        _numBox.ValueChanged += (s, e) =>
-        {
-            if (_numBox.Value is not { } v) return;
             var st = Settings;
             if (st == null) return;
-            st.DisplayCount = (int)v;
+            if (!int.TryParse(_numTb.Text?.Trim(), out var v)) return;
+            v = Math.Clamp(v, 0, 20);
+            st.DisplayCount = v;
             CustomHolidaySettingsEvents.RaiseEdited();
         };
-        displayRow.Children.Add(_numBox);
+        displayRow.Children.Add(_numTb);
         mainPanel.Children.Add(displayRow);
 
         Content = new ScrollViewer
@@ -143,7 +138,7 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
         var st = Settings;
         if (st == null) return;
         st.Festivals ??= new List<CustomHoliday>();
-        _numBox.Value = st.DisplayCount;
+        _numTb.Text = st.DisplayCount.ToString();
         RebuildList();
     }
 
