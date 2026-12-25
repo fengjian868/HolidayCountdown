@@ -32,4 +32,14 @@
   <ItemGroup>
     <AvaloniaResource Include="icon.png" />
   </ItemGroup>
+
+  <!-- PluginSdk 的 CreateCipx 会用 ZipDirectory 打包整个输出目录，
+       runtimes/ 文件夹（Avalonia/Skia 等原生库）由 ClassIsland 主程序提供，
+       插件包里不需要，打包前先删除以减小 cipx 体积。 -->
+  <Target Name="RemoveRuntimesOutput"
+          AfterTargets="Build"
+          BeforeTargets="CreateCipx"
+          Condition="'$(CreateCipx)'=='true'">
+    <RemoveDir Directories="$(OutputPath)runtimes" Condition="Exists('$(OutputPath)runtimes')" />
+  </Target>
 </Project>
