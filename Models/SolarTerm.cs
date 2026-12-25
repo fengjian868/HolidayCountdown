@@ -46,6 +46,29 @@ public static class SolarTermData
     public static SolarTerm? GetNext() => GetAll().FirstOrDefault(t => t.Date >= DateTime.Now.Date);
     public static SolarTerm? GetPrev() => GetAll().LastOrDefault(t => t.Date < DateTime.Now.Date);
 
+    /// <summary>
+    /// 获取下一个节气；若已超出数据表覆盖年份（2030 年后），
+    /// 按表中最后一年的月日模板估算（节气日期每年漂移 ±1 天，误差可接受）。
+    /// </summary>
+    public static SolarTerm? GetNextWithEstimate()
+    {
+        var next = GetNext();
+        if (next != null) return next;
+
+        var all = GetAll();
+        if (all.Count == 0) return null;
+        var lastYear = all[^1].Date.Year;
+        for (int y = lastYear + 1; y <= lastYear + 2; y++)
+        {
+            foreach (var t in all.Where(x => x.Date.Year == lastYear))
+            {
+                var d = new DateTime(y, t.Date.Month, t.Date.Day);
+                if (d >= DateTime.Now.Date) return new SolarTerm { Name = t.Name, Date = d };
+            }
+        }
+        return null;
+    }
+
     public static async Task TryRefreshAsync()
     {
         lock (_lock) { if ((DateTime.Now - _lastNet).TotalHours < 12) return; }
