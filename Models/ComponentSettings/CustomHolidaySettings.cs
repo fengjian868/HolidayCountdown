@@ -32,3 +32,19 @@ public class CustomHolidaySettings
     /// </summary>
     public int DisplayCount { get; set; } = 0;
 }
+
+/// <summary>
+/// 自定义节日组件实例设置的静态编辑事件。
+/// <para>
+/// ClassIsland 把同一个 POCO 同时注入组件本体和组件设置控件，
+/// 但组件本体不会自动感知设置被编辑。设置控件每次增删改后
+/// RaiseEdited()，组件本体订阅 Edited 立即重绘。
+/// </para>
+/// </summary>
+public static class CustomHolidaySettingsEvents
+{
+    /// <summary>组件实例设置被编辑（添加/删除/修改节日、修改显示数量）时触发。</summary>
+    public static event Action? Edited;
+
+    public static void RaiseEdited() => Edited?.Invoke();
+}

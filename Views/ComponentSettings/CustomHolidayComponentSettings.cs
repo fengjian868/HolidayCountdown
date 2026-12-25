@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using ClassIsland.Core.Abstractions.Controls;
 using HolidayCountdown.Models;
 using HolidayCountdown.Models.ComponentSettings;
@@ -14,10 +15,16 @@ namespace HolidayCountdown.Views.ComponentSettings;
 /// <summary>
 /// 自定义节日倒计时组件的原生组件设置入口。
 /// 允许每个组件实例独立添加、编辑、删除自己的节日列表。
+/// <para>
+/// 注意：ComponentBase.Settings 由框架在控件解析后、挂树前注入
+/// （ComponentsService.GetComponent 里赋值 SettingsInternal），
+/// 构造函数阶段不可访问，必须在 OnAttachedToVisualTree 里同步 UI。
+/// </para>
 /// </summary>
 public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySettings>
 {
     private StackPanel _listPanel = null!;
+    private NumericUpDown _numBox = null!;
 
     public CustomHolidayComponentSettings()
     {
@@ -41,8 +48,8 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
             TextWrapping = TextWrapping.Wrap
         });
 
+        // 构造阶段 Settings 尚未注入，只放占位，挂树后 RefreshFromSettings 会重建
         _listPanel = new StackPanel { Spacing = 0 };
-        // 先放占位，等 Loaded 再 RebuildList（那时 Settings 已注入）
         _listPanel.Children.Add(new TextBlock
         {
             Text = "加载中...",
@@ -59,13 +66,16 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
         };
         addBtn.Click += (s, e) =>
         {
-            SafeSettings.Festivals.Add(new CustomHoliday
+            var st = Settings;
+            if (st == null) return;
+            (st.Festivals ??= new List<CustomHoliday>()).Add(new CustomHoliday
             {
                 Name = "新节日",
                 Date = DateTime.Today.AddDays(1),
                 RepeatYearly = false
             });
             RebuildList();
+            CustomHolidaySettingsEvents.RaiseEdited();
         };
         mainPanel.Children.Add(addBtn);
 
@@ -85,15 +95,28 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
             Spacing = 8,
             VerticalAlignment = VerticalAlignment.Center
         };
-        displayRow.Children.Add(new TextBlock { Text = "显示数量（0=沿用全局）" });
-        var numBox = new NumericUpDown
+        displayRow.Children.Add(new TextBlock
+        {
+            Text = "显示数量（0=沿用全局）",
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        // 初始给 0，避免 Value 为 NaN 时数字框显示空白
+        _numBox = new NumericUpDown
         {
             Minimum = 0,
             Maximum = 20,
+            Value = 0,
             Width = 80
         };
-        numBox.ValueChanged += (s, e) => SafeSettings.DisplayCount = (int)numBox.Value;
-        displayRow.Children.Add(numBox);
+        _numBox.ValueChanged += (s, e) =>
+        {
+            if (_numBox.Value is not { } v) return;
+            var st = Settings;
+            if (st == null) return;
+            st.DisplayCount = (int)v;
+            CustomHolidaySettingsEvents.RaiseEdited();
+        };
+        displayRow.Children.Add(_numBox);
         mainPanel.Children.Add(displayRow);
 
         Content = new ScrollViewer
@@ -102,51 +125,37 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
-
-        // 关键: Settings 在构造函数后才由 ClassIsland 框架注入
-        // 用 Loaded 事件确保 Settings 不为 null 再初始化
-        Loaded += (s, e) =>
-        {
-            try
-            {
-                var settings = SafeSettings;
-                numBox.Value = settings.DisplayCount;
-                RebuildList();
-            }
-            catch (Exception ex)
-            {
-                _listPanel.Children.Clear();
-                _listPanel.Children.Add(new TextBlock
-                {
-                    Text = $"⚠ 加载失败: {ex.Message}",
-                    Foreground = Brushes.Red
-                });
-            }
-        };
     }
 
     /// <summary>
-    /// 安全访问 Settings，若为 null 则构造默认实例。
+    /// 挂到可视树时 Settings 已注入完成，同步数字框和节日列表。
+    /// 再 Post 一次兜底，保证注入完成后一定刷新。
     /// </summary>
-    CustomHolidaySettings SafeSettings
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        get
-        {
-            var s = Settings ?? new CustomHolidaySettings();
-            if (s.Festivals == null) s.Festivals = new List<CustomHoliday>();
-            return s;
-        }
+        base.OnAttachedToVisualTree(e);
+        RefreshFromSettings();
+        Dispatcher.UIThread.Post(RefreshFromSettings);
+    }
+
+    void RefreshFromSettings()
+    {
+        var st = Settings;
+        if (st == null) return;
+        st.Festivals ??= new List<CustomHoliday>();
+        _numBox.Value = st.DisplayCount;
+        RebuildList();
     }
 
     /// <summary>
-    /// 重建整个节日列表面板。
+    /// 重建整个节日列表面板（添加/删除后调用）。
     /// </summary>
     void RebuildList()
     {
         _listPanel.Children.Clear();
-        var festivals = SafeSettings.Festivals;
+        var festivals = Settings?.Festivals;
 
-        if (festivals.Count == 0)
+        if (festivals == null || festivals.Count == 0)
         {
             _listPanel.Children.Add(new TextBlock
             {
@@ -165,7 +174,7 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
     }
 
     /// <summary>
-    /// 单个节日编辑行。
+    /// 单个节日编辑行：名称 + 日期 + 每年重复 + 删除按钮。
     /// </summary>
     Control MakeItem(CustomHoliday h)
     {
@@ -185,7 +194,11 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
             Width = 120,
             Margin = new Thickness(0, 0, 8, 0)
         };
-        nameTb.TextChanged += (a, b) => h.Name = nameTb.Text ?? "";
+        nameTb.TextChanged += (a, b) =>
+        {
+            h.Name = nameTb.Text ?? "";
+            CustomHolidaySettingsEvents.RaiseEdited();
+        };
         Grid.SetColumn(nameTb, 0);
 
         // 日期
@@ -198,7 +211,10 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
         datePicker.SelectedDateChanged += (a, b) =>
         {
             if (datePicker.SelectedDate.HasValue)
+            {
                 h.Date = datePicker.SelectedDate.Value.DateTime;
+                CustomHolidaySettingsEvents.RaiseEdited();
+            }
         };
         Grid.SetColumn(datePicker, 1);
 
@@ -210,15 +226,20 @@ public class CustomHolidayComponentSettings : ComponentBase<CustomHolidaySetting
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0)
         };
-        yearlyCb.IsCheckedChanged += (a, b) => h.RepeatYearly = yearlyCb.IsChecked == true;
+        yearlyCb.IsCheckedChanged += (a, b) =>
+        {
+            h.RepeatYearly = yearlyCb.IsChecked == true;
+            CustomHolidaySettingsEvents.RaiseEdited();
+        };
         Grid.SetColumn(yearlyCb, 2);
 
         // 删除
         var delBtn = new Button { Content = "🗑", Width = 36 };
         delBtn.Click += (a, b) =>
         {
-            SafeSettings.Festivals.Remove(h);
+            Settings?.Festivals?.Remove(h);
             RebuildList();
+            CustomHolidaySettingsEvents.RaiseEdited();
         };
         Grid.SetColumn(delBtn, 3);
 

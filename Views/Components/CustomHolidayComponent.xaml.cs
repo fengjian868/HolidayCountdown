@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -34,6 +33,10 @@ public class CustomHolidayComponent : ComponentBase<CustomHolidaySettings>
         Content = _main;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) }; _timer.Tick += (s, e) => Update(); _timer.Start();
         Dispatcher.UIThread.Post(() => { _svc = new HolidayService(); HolidayService.SettingsChanged += OnSettingsChanged; Update(); });
+
+        // 组件设置面板增删改节日/显示数量时立即刷新（挂树订阅、离树退订，避免泄漏）
+        AttachedToVisualTree += (s, e) => CustomHolidaySettingsEvents.Edited += OnMySettingsEdited;
+        DetachedFromVisualTree += (s, e) => CustomHolidaySettingsEvents.Edited -= OnMySettingsEdited;
     }
 
     void OnSettingsChanged()
@@ -42,43 +45,7 @@ public class CustomHolidayComponent : ComponentBase<CustomHolidaySettings>
         Dispatcher.UIThread.Post(Update);
     }
 
-    /// <summary>
-    /// 获取当前组件实例专属的 CustomHolidaySettings。
-    /// ClassIsland 会为每个组件实例注入独立的 settings 对象到 SettingsInternal（或 Settings）。
-    /// 兜底：通过反射从基类拿到 SettingsInternal（赋值的是注册时的 TSettings 实例）。
-    /// </summary>
-    CustomHolidaySettings? GetMySettings()
-    {
-        // 优先使用泛型基类直接暴露的 Settings（如果 ClassIsland 泛型版有）
-        var direct = typeof(ComponentBase<CustomHolidaySettings>).GetProperty("Settings",
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        if (direct != null)
-        {
-            var val = direct.GetValue(this);
-            if (val is CustomHolidaySettings cs && (cs.SelectedNames?.Any() == true || cs.DisplayCount > 0))
-                return cs;
-        }
-
-        // 兜底：SettingsInternal 属性（赋值的可能是 UI 类 CustomHolidayComponentSettings）
-        var internalProp = typeof(ComponentBase).GetProperty("SettingsInternal",
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        if (internalProp != null)
-        {
-            var ui = internalProp.GetValue(this);
-            if (ui == null) return null;
-
-            // 尝试从 UI 类里拿 Settings 属性（UI 类继承 ComponentBase<CustomHolidaySettings>）
-            var settingsProp = ui.GetType().GetProperty("Settings",
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            if (settingsProp != null && settingsProp.GetValue(ui) is CustomHolidaySettings cs2)
-                return cs2;
-
-            // 或者 SettingsInternal 直接就是 POCO
-            if (ui is CustomHolidaySettings cs3) return cs3;
-        }
-
-        return null;
-    }
+    void OnMySettingsEdited() => Dispatcher.UIThread.Post(Update);
 
     void Update()
     {
@@ -86,7 +53,8 @@ public class CustomHolidayComponent : ComponentBase<CustomHolidaySettings>
         if (_svc == null) return;
         var s = _svc.Settings;
         var now = DateTime.Now;
-        var mySettings = GetMySettings();
+        // 框架注入的组件实例设置（ComponentsService GetComponent 赋值 SettingsInternal）
+        var mySettings = Settings;
 
         // 每个组件独立覆盖显示数量
         int displayCount = mySettings?.DisplayCount > 0 ? mySettings.DisplayCount : s.CustomHolidayDisplayCount;
